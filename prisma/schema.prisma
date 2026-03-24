@@ -10,6 +10,39 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Enums
+enum UserRole {
+  customer
+  admin
+}
+
+enum OrderStatus {
+  pending
+  confirmed
+  packed
+  shipped
+  delivered
+  cancelled
+  returned
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  failed
+  refunded
+}
+
+enum PaymentMethod {
+  stripe
+  cod
+}
+
+enum CouponType {
+  percentage
+  fixed
+}
+
 // Auth Models
 model User {
   id            String    @id @default(cuid())
@@ -18,7 +51,7 @@ model User {
   emailVerified DateTime?
   image         String?
   password      String?
-  role          String    @default("customer") // customer or admin
+  role          UserRole  @default(customer)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -138,8 +171,8 @@ model Product {
   categoryId     String
   subcategoryId  String?
   brandId        String?
-  price          Float
-  salePrice      Float?
+  price          Decimal  @db.Decimal(10, 2)
+  salePrice      Decimal? @db.Decimal(10, 2)
   sku            String   @unique
   tags           String[]
   featured       Boolean  @default(false)
@@ -256,14 +289,14 @@ model Order {
   id              String   @id @default(cuid())
   userId          String
   addressId       String
-  status          String   @default("pending") // pending, confirmed, packed, shipped, delivered, cancelled, returned
-  subtotal        Float
-  discount        Float    @default(0)
-  shipping        Float    @default(0)
-  tax             Float    @default(0)
-  total           Float
-  paymentMethod   String   // stripe or cod
-  paymentStatus   String   @default("pending") // pending, paid, failed, refunded
+  status          OrderStatus   @default(pending)
+  subtotal        Decimal       @db.Decimal(10, 2)
+  discount        Decimal       @db.Decimal(10, 2) @default(0)
+  shipping        Decimal       @db.Decimal(10, 2) @default(0)
+  tax             Decimal       @db.Decimal(10, 2) @default(0)
+  total           Decimal       @db.Decimal(10, 2)
+  paymentMethod   PaymentMethod
+  paymentStatus   PaymentStatus @default(pending)
   couponCode      String?
   notes           String?
   trackingNumber  String?
@@ -283,7 +316,7 @@ model OrderItem {
   quantity  Int
   size      String
   color     String
-  price     Float
+  price     Decimal  @db.Decimal(10, 2)
   createdAt DateTime @default(now())
 
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -294,9 +327,9 @@ model Payment {
   id              String   @id @default(cuid())
   orderId         String   @unique
   stripeSessionId String?  @unique
-  amount          Float
-  status          String   @default("pending")
-  method          String
+  amount          Decimal       @db.Decimal(10, 2)
+  status          PaymentStatus @default(pending)
+  method          PaymentMethod
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -308,10 +341,10 @@ model Coupon {
   id          String    @id @default(cuid())
   code        String    @unique
   description String?
-  type        String    // percentage or fixed
-  value       Float
-  minOrder    Float?
-  maxDiscount Float?
+  type        CouponType
+  value       Decimal    @db.Decimal(10, 2)
+  minOrder    Decimal?   @db.Decimal(10, 2)
+  maxDiscount Decimal?   @db.Decimal(10, 2)
   usageLimit  Int?
   usageCount  Int       @default(0)
   validFrom   DateTime
